@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { unknowns } from '../data/synthetic';
 import { listNetworkAssets } from './listNetworkAssets';
+import { syntheticDataDisclosure } from './disclosure';
 
 describe('listNetworkAssets', () => {
   it('returns the focal discrepancy when filtering for assets that need review', () => {
     const result = listNetworkAssets({ state: 'needs_review', limit: 20 });
 
+    expect(result.disclosure).toEqual(syntheticDataDisclosure);
     expect(result.totalMatching).toBe(1);
     expect(result.assets[0]).toMatchObject({
       id: 'asset-07',

@@ -10,6 +10,7 @@ import {
   type HypothesisRecord,
 } from '../data/synthetic';
 import type { WebMcpRegistration } from './listNetworkAssets';
+import { syntheticDataDisclosure } from './disclosure';
 
 interface GetAssetEvidenceInput {
   assetId: string;
@@ -94,6 +95,7 @@ export function getAssetEvidence(
   }
 
   return {
+    disclosure: syntheticDataDisclosure,
     snapshotId: snapshot.id,
     snapshotCollectedAt: snapshot.collectedAt,
     asset: {

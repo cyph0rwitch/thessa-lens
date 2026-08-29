@@ -6,6 +6,7 @@ import {
   type InvestigationAction,
 } from './state/investigationModel';
 import { registerDraftInvestigationStepTool } from './webmcp/draftInvestigationStep';
+import { syntheticDataDisclosure } from './webmcp/disclosure';
 import { registerGetAssetEvidenceTool } from './webmcp/getAssetEvidence';
 import { registerListNetworkAssetsTool } from './webmcp/listNetworkAssets';
 import { registerRecordHypothesisTool } from './webmcp/recordHypothesis';
@@ -149,6 +150,17 @@ export default function App() {
       </header>
 
       <main id="workspace" className="workspace-shell">
+        <aside className="demo-disclosure" aria-label="Synthetic data disclosure">
+          <span aria-hidden="true">Demo</span>
+          <p>
+            <strong>Synthetic data only.</strong>{' '}
+            {syntheticDataDisclosure.notice.replace(
+              'Synthetic demo data only. ',
+              '',
+            )}
+          </p>
+        </aside>
+
         <section className="snapshot-bar" aria-labelledby="snapshot-title">
           <div>
             <p className="eyebrow">Active investigation</p>

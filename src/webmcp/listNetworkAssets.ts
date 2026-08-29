@@ -7,6 +7,7 @@ import {
   type AnalysisSnapshot,
   type ReviewState,
 } from '../data/synthetic';
+import { syntheticDataDisclosure } from './disclosure';
 
 type AssetStateFilter = 'all' | ReviewState;
 
@@ -61,6 +62,7 @@ export function listNetworkAssets(
   );
 
   return {
+    disclosure: syntheticDataDisclosure,
     snapshotId: snapshot.id,
     snapshotCollectedAt: snapshot.collectedAt,
     filter: state,

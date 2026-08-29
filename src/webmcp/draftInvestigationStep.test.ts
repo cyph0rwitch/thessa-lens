@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { draftInvestigationStep } from './draftInvestigationStep';
+import { syntheticDataDisclosure } from './disclosure';
 
 const createdAt = '2026-08-28T14:32:00Z';
 
@@ -15,6 +16,7 @@ describe('draftInvestigationStep', () => {
   it('creates a human-reviewable draft and explicitly reports no execution', () => {
     const mutation = draftInvestigationStep(validInput, [], createdAt);
 
+    expect(mutation.result.disclosure).toEqual(syntheticDataDisclosure);
     expect(mutation.step).toEqual({
       id: 'step-01',
       assetId: 'asset-07',

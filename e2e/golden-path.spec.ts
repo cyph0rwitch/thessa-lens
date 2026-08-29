@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+const syntheticDisclosure = {
+  dataMode: 'synthetic_demo',
+  notice:
+    'Synthetic demo data only. THESSA Lens is not connected to a live network and has not discovered, scanned, contacted, or modified any real device.',
+};
+
 interface CapturedTool {
   name: string;
   annotations?: {
@@ -43,6 +49,7 @@ test('completes the four-tool evidence-first golden path', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByText('4 tools ready', { exact: true })).toBeVisible();
+  await expect(page.getByText('Synthetic data only.', { exact: true })).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(
@@ -137,18 +144,22 @@ test('completes the four-tool evidence-first golden path', async ({ page }) => {
 
   expect(run.durationMs).toBeLessThan(90_000);
   expect(run.listed).toMatchObject({
+    disclosure: syntheticDisclosure,
     totalMatching: 1,
     assets: [{ id: 'asset-07', reviewState: 'needs_review' }],
   });
   expect(run.evidence).toMatchObject({
+    disclosure: syntheticDisclosure,
     asset: { id: 'asset-07' },
     counts: { observations: 3, hypotheses: 0, unknowns: 1 },
   });
   expect(run.hypothesis).toMatchObject({
+    disclosure: syntheticDisclosure,
     status: 'recorded',
     hypothesis: { id: 'hyp-01', evidenceIds: ['ev-17', 'ev-18', 'ev-19'] },
   });
   expect(run.step).toMatchObject({
+    disclosure: syntheticDisclosure,
     status: 'drafted',
     step: { id: 'step-01', safety: 'read_only', status: 'draft' },
     execution: { performed: false, state: 'not_executed' },

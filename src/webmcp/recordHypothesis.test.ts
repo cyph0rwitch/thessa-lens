@@ -3,6 +3,7 @@ import { unknowns } from '../data/synthetic';
 import { getAssetEvidence } from './getAssetEvidence';
 import { listNetworkAssets } from './listNetworkAssets';
 import { recordHypothesis } from './recordHypothesis';
+import { syntheticDataDisclosure } from './disclosure';
 
 const createdAt = '2026-08-28T14:30:00Z';
 
@@ -31,6 +32,7 @@ describe('recordHypothesis', () => {
   it('reuses an exact open unknown, creates a novel one, and links both once', () => {
     const mutation = recordHypothesis(validInput, initialAnalysis(), createdAt);
 
+    expect(mutation.result.disclosure).toEqual(syntheticDataDisclosure);
     expect(mutation.hypothesis).toMatchObject({
       id: 'hyp-01',
       assetId: 'asset-07',

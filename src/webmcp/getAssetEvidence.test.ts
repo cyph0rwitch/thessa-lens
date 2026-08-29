@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { unknowns } from '../data/synthetic';
 import { getAssetEvidence } from './getAssetEvidence';
+import { syntheticDataDisclosure } from './disclosure';
 
 describe('getAssetEvidence', () => {
   it('returns the complete focal evidence bundle without converting unknowns into facts', () => {
     const result = getAssetEvidence({ assetId: 'asset-07' });
 
+    expect(result.disclosure).toEqual(syntheticDataDisclosure);
     expect(result.asset).toMatchObject({
       id: 'asset-07',
       label: 'office-printer',

@@ -7,6 +7,7 @@ import {
   type UnknownRecord,
 } from '../data/synthetic';
 import type { WebMcpRegistration } from './listNetworkAssets';
+import { syntheticDataDisclosure } from './disclosure';
 
 interface RecordHypothesisInput {
   assetId: string;
@@ -85,6 +86,7 @@ export interface RecordHypothesisMutation {
   hypothesis: HypothesisRecord;
   nextAnalysis: AnalysisSnapshot;
   result: {
+    disclosure: typeof syntheticDataDisclosure;
     status: 'recorded';
     assetId: string;
     hypothesis: HypothesisRecord;
@@ -258,6 +260,7 @@ export function recordHypothesis(
       unknowns: nextUnknowns,
     },
     result: {
+      disclosure: syntheticDataDisclosure,
       status: 'recorded',
       assetId: asset.id,
       hypothesis,

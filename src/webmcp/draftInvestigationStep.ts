@@ -1,6 +1,7 @@
 import Ajv2020 from 'ajv/dist/2020';
 import { assets, type InvestigationStepRecord } from '../data/synthetic';
 import type { WebMcpRegistration } from './listNetworkAssets';
+import { syntheticDataDisclosure } from './disclosure';
 
 interface DraftInvestigationStepInput {
   assetId: string;
@@ -78,6 +79,7 @@ export interface DraftInvestigationStepMutation {
   step: InvestigationStepRecord;
   activitySummary: string;
   result: {
+    disclosure: typeof syntheticDataDisclosure;
     status: 'drafted';
     assetId: string;
     step: InvestigationStepRecord;
@@ -154,6 +156,7 @@ export function draftInvestigationStep(
     step,
     activitySummary: `Drafted ${step.id} for ${asset.label} · read only · not executed`,
     result: {
+      disclosure: syntheticDataDisclosure,
       status: 'drafted',
       assetId: asset.id,
       step,
