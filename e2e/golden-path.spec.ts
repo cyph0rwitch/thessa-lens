@@ -190,3 +190,63 @@ test('completes the four-tool evidence-first golden path', async ({ page }) => {
     description: `${run.durationMs.toFixed(1)} ms`,
   });
 });
+
+test('imports a validated full investigation snapshot locally', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.clear();
+  });
+
+  await page.goto('/');
+  await page.getByLabel('Import JSON snapshot').setInputFiles({
+    name: 'imported-test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'thessa-investigation',
+        version: 1,
+        state: {
+          selectedAssetId: 'asset-custom',
+          dataset: {
+            snapshot: {
+              id: 'snapshot-imported-test',
+              label: 'Imported test network',
+              collectedAt: '2026-10-05T12:00:00Z',
+            },
+            assets: [{
+              id: 'asset-custom',
+              label: 'lab-sensor',
+              type: 'Sensor',
+              address: '10.0.0.10',
+              vendor: 'Example Vendor',
+              reviewState: 'reviewed',
+              evidenceIds: ['ev-custom'],
+              unknownIds: [],
+            }],
+            evidence: [{
+              id: 'ev-custom',
+              assetId: 'asset-custom',
+              sourceType: 'Inventory record',
+              observedAt: '2026-10-05T12:00:01Z',
+              observation: 'The sensor is listed in the imported inventory.',
+              provenance: 'User-provided test fixture',
+              collectionMethod: 'Imported JSON',
+            }],
+            evidenceConflicts: [],
+          },
+          hypotheses: [],
+          unknowns: [],
+          steps: [],
+          activity: [],
+        },
+      }),
+    ),
+  });
+
+  await expect(page.getByText('Imported test network', { exact: true })).toBeVisible();
+  await expect(page.getByText('Imported local data.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'lab-sensor', exact: true })).toBeVisible();
+  await expect(page.getByText('Local only', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reset demo' }).click();
+  await expect(page.getByText('Synthetic data only.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'office-printer', exact: true })).toBeVisible();
+});

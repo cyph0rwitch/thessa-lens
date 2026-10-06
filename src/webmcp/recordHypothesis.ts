@@ -1,13 +1,17 @@
 import Ajv2020 from 'ajv/dist/2020';
 import {
-  assets,
-  evidence,
+  syntheticDataset,
+  type InvestigationDataset,
   type AnalysisSnapshot,
   type HypothesisRecord,
   type UnknownRecord,
 } from '../data/synthetic';
 import type { WebMcpRegistration } from './listNetworkAssets';
-import { syntheticDataDisclosure } from './disclosure';
+import {
+  disclosureFor,
+  type DataDisclosure,
+  type InvestigationDataMode,
+} from './disclosure';
 
 interface RecordHypothesisInput {
   assetId: string;
@@ -22,7 +26,7 @@ export const recordHypothesisInputSchema = {
   properties: {
     assetId: {
       type: 'string',
-      pattern: '^asset-[0-9]{2}$',
+      pattern: '^asset-[A-Za-z0-9_-]+$',
       description: 'Stable asset identifier returned by list_network_assets.',
     },
     statement: {
@@ -38,7 +42,7 @@ export const recordHypothesisInputSchema = {
       uniqueItems: true,
       items: {
         type: 'string',
-        pattern: '^ev-[0-9]{2,}$',
+        pattern: '^ev-[A-Za-z0-9_-]+$',
       },
     },
     confidence: {
@@ -86,7 +90,7 @@ export interface RecordHypothesisMutation {
   hypothesis: HypothesisRecord;
   nextAnalysis: AnalysisSnapshot;
   result: {
-    disclosure: typeof syntheticDataDisclosure;
+    disclosure: DataDisclosure;
     status: 'recorded';
     assetId: string;
     hypothesis: HypothesisRecord;
@@ -106,6 +110,8 @@ export function recordHypothesis(
   input: unknown,
   current: AnalysisSnapshot,
   createdAt = new Date().toISOString(),
+  dataset: InvestigationDataset = syntheticDataset,
+  sourceMode: InvestigationDataMode = 'synthetic_demo',
 ): RecordHypothesisMutation {
   const candidate =
     input && typeof input === 'object' && !Array.isArray(input)
@@ -147,7 +153,7 @@ export function recordHypothesis(
     );
   }
 
-  const asset = assets.find((item) => item.id === parsed.assetId);
+  const asset = dataset.assets.find((item) => item.id === parsed.assetId);
   if (!asset) {
     throw new Error(`Unknown assetId: ${parsed.assetId}`);
   }
@@ -163,7 +169,7 @@ export function recordHypothesis(
     );
   }
 
-  const citedEvidence = evidence.filter((item) =>
+  const citedEvidence = dataset.evidence.filter((item) =>
     parsed.evidenceIds.includes(item.id),
   );
 
@@ -260,7 +266,7 @@ export function recordHypothesis(
       unknowns: nextUnknowns,
     },
     result: {
-      disclosure: syntheticDataDisclosure,
+      disclosure: disclosureFor(sourceMode),
       status: 'recorded',
       assetId: asset.id,
       hypothesis,
@@ -279,11 +285,17 @@ export function recordHypothesis(
 
 interface ToolRegistrationOptions {
   getAnalysisState: () => AnalysisSnapshot;
+  getWorkspaceState?: () => {
+    analysis: AnalysisSnapshot;
+    dataset: InvestigationDataset;
+    sourceMode: InvestigationDataMode;
+  };
   onRecorded: (mutation: RecordHypothesisMutation, summary: string) => void;
 }
 
 export function registerRecordHypothesisTool({
   getAnalysisState,
+  getWorkspaceState,
   onRecorded,
 }: ToolRegistrationOptions): WebMcpRegistration {
   const registrations = new AbortController();
@@ -304,7 +316,14 @@ export function registerRecordHypothesisTool({
         },
         execute: async (input, context) => {
           context?.signal?.throwIfAborted();
-          const mutation = recordHypothesis(input, getAnalysisState());
+          const workspace = getWorkspaceState?.();
+          const mutation = recordHypothesis(
+            input,
+            workspace?.analysis ?? getAnalysisState(),
+            undefined,
+            workspace?.dataset ?? syntheticDataset,
+            workspace?.sourceMode ?? 'synthetic_demo',
+          );
           context?.signal?.throwIfAborted();
           onRecorded(
             mutation,

@@ -45,6 +45,8 @@ The E2E test installs a controlled `document.modelContext`, captures all registr
 - the drafted step reports that it was not executed; and
 - **Reset demo** restores the initial state.
 
+The E2E suite also imports a full versioned JSON investigation locally, verifies the imported-data disclosure and active asset, and confirms that **Reset demo** returns to the synthetic fixture.
+
 ## Manual WebMCP acceptance test
 
 1. Open [https://thessa-lens.pages.dev/](https://thessa-lens.pages.dev/) in ChatGPT's in-app browser or Chrome 149+ with `chrome://flags/#enable-webmcp-testing` enabled.
@@ -57,8 +59,10 @@ The E2E test installs a controlled `document.modelContext`, captures all registr
 8. Draft a read-only comparison step.
 9. Confirm the response says `performed: false` and the UI says **Draft · not executed · human review required**.
 10. Click **Reset demo** and confirm the local hypothesis and step disappear.
+11. Use **Import snapshot** with a validated full-state JSON file; confirm the disclosure changes to **Imported local data** and the active asset changes.
+12. Confirm invalid JSON shows an error without replacing the active investigation.
 
-Do not enter credentials, private network details, or personal data during this test. The submitted build has no import feature and needs no test account.
+Do not enter credentials, private network details, or personal data during this test unless you are deliberately testing the local-import boundary. Imported data stays in the current browser and is not uploaded.
 
 ## Release checklist
 

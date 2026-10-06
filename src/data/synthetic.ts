@@ -54,6 +54,19 @@ export interface AnalysisSnapshot {
   unknowns: UnknownRecord[];
 }
 
+export interface SnapshotMetadata {
+  id: string;
+  label: string;
+  collectedAt: string;
+}
+
+export interface InvestigationDataset {
+  snapshot: SnapshotMetadata;
+  assets: NetworkAsset[];
+  evidence: EvidenceRecord[];
+  evidenceConflicts: EvidenceConflict[];
+}
+
 export interface InvestigationStepRecord {
   id: string;
   assetId: string;
@@ -335,3 +348,10 @@ export const evidenceConflicts: EvidenceConflict[] = [
 ];
 
 export const initialHypotheses: HypothesisRecord[] = [];
+
+export const syntheticDataset: InvestigationDataset = {
+  snapshot,
+  assets,
+  evidence,
+  evidenceConflicts,
+};

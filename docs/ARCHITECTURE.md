@@ -1,12 +1,12 @@
 # Architecture
 
-THESSA Lens is a static React application with a WebMCP tool layer and a shared browser-local investigation model. It has no backend and no connection to a real network.
+THESSA Lens is a static React application with a WebMCP tool layer and a shared browser-local investigation model. It has no backend and no connection to a real network. The active dataset is either the built-in synthetic fixture or a validated local JSON import.
 
 ## System flow
 
 ```mermaid
 flowchart LR
-  F[Synthetic fixtures] --> T[Pure tool functions]
+  F[Synthetic or imported fixtures] --> T[Pure tool functions]
   T --> W[WebMCP registrations]
   W <--> A[AI agent]
   T --> S[Browser-local investigation state]
@@ -18,9 +18,9 @@ The same state is visible through the human interface and the registered tools. 
 
 ## Main components
 
-### Synthetic evidence
+### Active evidence dataset
 
-[`src/data/synthetic.ts`](../src/data/synthetic.ts) defines a deterministic snapshot, assets, evidence, contradictions, and unknowns. These fixtures make the demo reproducible and prevent accidental publication of a participant's real network data.
+[`src/data/synthetic.ts`](../src/data/synthetic.ts) defines the dataset types and deterministic synthetic fixture. The active dataset is carried in shared browser state so the same tools and UI can operate on a validated local import without a backend.
 
 ### Tool boundary
 
@@ -30,7 +30,7 @@ The same state is visible through the human interface and the registered tools. 
 2. pure validation and result construction; and
 3. `document.modelContext.registerTool(...)` integration.
 
-The shared [`disclosure.ts`](../src/webmcp/disclosure.ts) constant is placed in every successful response so an agent never has to infer whether the evidence is live.
+The shared [`disclosure.ts`](../src/webmcp/disclosure.ts) disclosure is placed in every successful response so an agent never has to infer whether the evidence is synthetic or imported local data.
 
 ### Investigation state
 
@@ -41,7 +41,7 @@ Only two tools change this state:
 - `record_hypothesis` appends an evidence-linked hypothesis and creates or reuses explicit unknown records.
 - `draft_investigation_step` appends a draft for human review.
 
-Neither tool performs an external side effect. Resetting the demo removes the locally added analysis and returns to the fixed initial snapshot.
+Neither tool performs an external side effect. Resetting the demo removes imported data and local analysis and returns to the fixed initial snapshot. Imports are validated before replacement and remain in browser local storage.
 
 ### Human workspace
 
@@ -51,7 +51,7 @@ Neither tool performs an external side effect. Resetting the demo removes the lo
 
 | Order | Tool | Reads | Writes |
 | --- | --- | --- | --- |
-| 1 | `list_network_assets` | Synthetic assets plus reasoning counts | Nothing |
+| 1 | `list_network_assets` | Active assets plus reasoning counts | Nothing |
 | 2 | `get_asset_evidence` | Evidence and current analysis for one asset | Nothing |
 | 3 | `record_hypothesis` | Valid asset evidence and current analysis | Browser-local hypothesis and unknown records |
 | 4 | `draft_investigation_step` | Valid asset and current draft list | Browser-local draft step |

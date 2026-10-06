@@ -1,7 +1,15 @@
 import Ajv2020 from 'ajv/dist/2020';
-import { assets, type InvestigationStepRecord } from '../data/synthetic';
+import {
+  syntheticDataset,
+  type InvestigationDataset,
+  type InvestigationStepRecord,
+} from '../data/synthetic';
 import type { WebMcpRegistration } from './listNetworkAssets';
-import { syntheticDataDisclosure } from './disclosure';
+import {
+  disclosureFor,
+  type DataDisclosure,
+  type InvestigationDataMode,
+} from './disclosure';
 
 interface DraftInvestigationStepInput {
   assetId: string;
@@ -16,7 +24,7 @@ export const draftInvestigationStepInputSchema = {
   properties: {
     assetId: {
       type: 'string',
-      pattern: '^asset-[0-9]{2}$',
+      pattern: '^asset-[A-Za-z0-9_-]+$',
       description: 'Stable asset identifier returned by list_network_assets.',
     },
     objective: {
@@ -79,7 +87,7 @@ export interface DraftInvestigationStepMutation {
   step: InvestigationStepRecord;
   activitySummary: string;
   result: {
-    disclosure: typeof syntheticDataDisclosure;
+    disclosure: DataDisclosure;
     status: 'drafted';
     assetId: string;
     step: InvestigationStepRecord;
@@ -97,6 +105,8 @@ export function draftInvestigationStep(
   input: unknown,
   currentSteps: InvestigationStepRecord[],
   createdAt = new Date().toISOString(),
+  dataset: InvestigationDataset = syntheticDataset,
+  sourceMode: InvestigationDataMode = 'synthetic_demo',
 ): DraftInvestigationStepMutation {
   const candidate =
     input && typeof input === 'object' && !Array.isArray(input)
@@ -128,7 +138,7 @@ export function draftInvestigationStep(
     );
   }
 
-  const asset = assets.find((item) => item.id === parsed.assetId);
+  const asset = dataset.assets.find((item) => item.id === parsed.assetId);
   if (!asset) {
     throw new Error(`Unknown assetId: ${parsed.assetId}`);
   }
@@ -156,7 +166,7 @@ export function draftInvestigationStep(
     step,
     activitySummary: `Drafted ${step.id} for ${asset.label} · read only · not executed`,
     result: {
-      disclosure: syntheticDataDisclosure,
+      disclosure: disclosureFor(sourceMode),
       status: 'drafted',
       assetId: asset.id,
       step,
@@ -174,6 +184,10 @@ export function draftInvestigationStep(
 
 interface ToolRegistrationOptions {
   getSteps: () => InvestigationStepRecord[];
+  getWorkspaceState?: () => {
+    dataset: InvestigationDataset;
+    sourceMode: InvestigationDataMode;
+  };
   onDrafted: (
     mutation: DraftInvestigationStepMutation,
     summary: string,
@@ -182,6 +196,7 @@ interface ToolRegistrationOptions {
 
 export function registerDraftInvestigationStepTool({
   getSteps,
+  getWorkspaceState,
   onDrafted,
 }: ToolRegistrationOptions): WebMcpRegistration {
   const registrations = new AbortController();
@@ -202,7 +217,14 @@ export function registerDraftInvestigationStepTool({
         },
         execute: async (input, context) => {
           context?.signal?.throwIfAborted();
-          const mutation = draftInvestigationStep(input, getSteps());
+          const workspace = getWorkspaceState?.();
+          const mutation = draftInvestigationStep(
+            input,
+            getSteps(),
+            undefined,
+            workspace?.dataset ?? syntheticDataset,
+            workspace?.sourceMode ?? 'synthetic_demo',
+          );
           context?.signal?.throwIfAborted();
           onDrafted(
             mutation,

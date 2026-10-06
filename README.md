@@ -4,7 +4,7 @@
 
 THESSA Lens is an evidence-first WebMCP workspace where a person and an AI agent can review the same network snapshot, keep observations separate from interpretations, record uncertainty, and draft a safe next step.
 
-> **Synthetic demo data only.** THESSA Lens is not connected to a live network and has not discovered, scanned, contacted, or modified any real device.
+> **Synthetic demo or local import.** THESSA Lens has no backend and does not discover, scan, contact, or modify devices. Imported JSON stays in the current browser.
 
 [Open the live demo](https://thessa-lens.pages.dev/) · [Read the architecture](docs/ARCHITECTURE.md) · [Run the tests](docs/TESTING.md)
 
@@ -20,6 +20,8 @@ Security investigation often leaves the human looking at a dashboard while an ag
 4. It drafts a bounded, read-only investigation step for human review.
 
 The browser remains the shared workspace. The agent can reason with structured data and update the visible ledger without a separate API service, while the person can inspect every observation, inference, unknown, and proposed action.
+
+Use **Import snapshot** to load a versioned full investigation JSON document. Imports replace the active snapshot after validation and remain local to the current browser. **Reset demo** always returns to the deterministic synthetic fixture.
 
 ## WebMCP tools
 
@@ -37,8 +39,8 @@ Every successful tool response carries the same machine-readable disclosure:
 ```json
 {
   "disclosure": {
-    "dataMode": "synthetic_demo",
-    "notice": "Synthetic demo data only. THESSA Lens is not connected to a live network and has not discovered, scanned, contacted, or modified any real device."
+    "dataMode": "synthetic_demo | imported_local",
+    "notice": "Mode-specific disclosure describing synthetic demo or imported local data."
   }
 }
 ```
@@ -78,8 +80,9 @@ The automated suite covers schema rejection, evidence integrity, local-only muta
 
 ## Safety and privacy boundaries
 
-- The shipped inventory and evidence are deterministic synthetic fixtures.
-- The site has no network scanner, device connector, backend, account system, or telemetry integration.
+- The built-in demo inventory and evidence are deterministic synthetic fixtures.
+- Imported JSON is validated and persists only in the current browser's local storage.
+- The site has no network scanner, device connector, backend, account system, upload path, or telemetry integration.
 - Hypotheses and drafted steps persist only in the current browser's local storage.
 - Read tools do not mutate state.
 - Drafting a step never executes it.
@@ -104,7 +107,7 @@ FEATURE_FREEZE.md                  Hackathon change policy
 
 ## Feature status
 
-The hackathon feature set was frozen on August 28, 2026. Until the submission deadline, changes are limited to verified submission blockers, security fixes, accessibility fixes, and documentation. Real-data import and live-network integrations are explicitly post-hackathon work. See [FEATURE_FREEZE.md](FEATURE_FREEZE.md).
+The hackathon freeze ended after the September 2026 submission. The current post-hackathon boundary supports validated local JSON imports; live-network integrations, credentials, cloud persistence, and automated execution remain out of scope. The historical freeze policy is retained in [FEATURE_FREEZE.md](FEATURE_FREEZE.md).
 
 ## License
 

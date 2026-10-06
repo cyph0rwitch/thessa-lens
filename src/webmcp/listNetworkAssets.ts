@@ -1,13 +1,16 @@
 import Ajv2020 from 'ajv/dist/2020';
 import {
-  assets,
   initialHypotheses,
-  snapshot,
+  syntheticDataset,
   unknowns,
   type AnalysisSnapshot,
+  type InvestigationDataset,
   type ReviewState,
 } from '../data/synthetic';
-import { syntheticDataDisclosure } from './disclosure';
+import {
+  disclosureFor,
+  type InvestigationDataMode,
+} from './disclosure';
 
 type AssetStateFilter = 'all' | ReviewState;
 
@@ -45,6 +48,8 @@ const initialAnalysis: AnalysisSnapshot = {
 export function listNetworkAssets(
   input: unknown = {},
   analysis: AnalysisSnapshot = initialAnalysis,
+  dataset: InvestigationDataset = syntheticDataset,
+  sourceMode: InvestigationDataMode = 'synthetic_demo',
 ) {
   const candidate =
     input && typeof input === 'object' && !Array.isArray(input)
@@ -57,14 +62,14 @@ export function listNetworkAssets(
   }
 
   const { state = 'all', limit = 20 } = candidate as ListNetworkAssetsInput;
-  const matching = assets.filter(
+  const matching = dataset.assets.filter(
     (asset) => state === 'all' || asset.reviewState === state,
   );
 
   return {
-    disclosure: syntheticDataDisclosure,
-    snapshotId: snapshot.id,
-    snapshotCollectedAt: snapshot.collectedAt,
+    disclosure: disclosureFor(sourceMode),
+    snapshotId: dataset.snapshot.id,
+    snapshotCollectedAt: dataset.snapshot.collectedAt,
     filter: state,
     totalMatching: matching.length,
     returned: Math.min(matching.length, limit),
@@ -76,7 +81,9 @@ export function listNetworkAssets(
       vendor: asset.vendor,
       reviewState: asset.reviewState,
       counts: {
-        observations: asset.evidenceIds.length,
+        observations: dataset.evidence.filter(
+          (item) => item.assetId === asset.id,
+        ).length,
         hypotheses: analysis.hypotheses.filter(
           (item) => item.assetId === asset.id,
         ).length,
@@ -91,6 +98,11 @@ export function listNetworkAssets(
 
 interface ToolRegistrationOptions {
   getAnalysisState?: () => AnalysisSnapshot;
+  getWorkspaceState?: () => {
+    analysis: AnalysisSnapshot;
+    dataset: InvestigationDataset;
+    sourceMode: InvestigationDataMode;
+  };
 }
 
 export interface WebMcpRegistration {
@@ -100,6 +112,7 @@ export interface WebMcpRegistration {
 
 export function registerListNetworkAssetsTool({
   getAnalysisState = () => initialAnalysis,
+  getWorkspaceState,
 }: ToolRegistrationOptions): WebMcpRegistration {
   const registrations = new AbortController();
 
@@ -111,7 +124,7 @@ export function registerListNetworkAssetsTool({
         name: 'list_network_assets',
         title: 'List network assets',
         description:
-          'List assets in the current synthetic network investigation. Use this first to compare review state, evidence counts, unknowns, and any discrepancy summary before choosing an asset.',
+          'List assets in the current THESSA investigation. Use this first to compare review state, evidence counts, unknowns, and any discrepancy summary before choosing an asset.',
         inputSchema: listNetworkAssetsInputSchema,
         annotations: {
           readOnlyHint: true,
@@ -119,7 +132,13 @@ export function registerListNetworkAssetsTool({
         },
         execute: async (input, context) => {
           context?.signal?.throwIfAborted();
-          return listNetworkAssets(input, getAnalysisState());
+          const workspace = getWorkspaceState?.();
+          return listNetworkAssets(
+            input,
+            workspace?.analysis ?? getAnalysisState(),
+            workspace?.dataset ?? syntheticDataset,
+            workspace?.sourceMode ?? 'synthetic_demo',
+          );
         },
       },
       { signal: registrations.signal },

@@ -1,6 +1,6 @@
-# Hackathon feature freeze
+# Hackathon feature freeze (historical)
 
-THESSA Lens entered feature freeze on **August 28, 2026**.
+THESSA Lens entered feature freeze on **August 28, 2026**. The freeze ended after the September 2026 submission; this document records the historical submission boundary.
 
 ## Frozen scope
 

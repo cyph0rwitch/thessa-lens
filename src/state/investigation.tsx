@@ -9,23 +9,23 @@ import {
 } from 'react';
 import {
   createInitialState,
+  hydrateInvestigationState,
   investigationReducer,
-  isValidInvestigationState,
   type InvestigationAction,
   type InvestigationState,
 } from './investigationModel';
 
-const STORAGE_KEY = 'thessa-lens-investigation-v3';
+const STORAGE_KEY = 'thessa-lens-investigation-v4';
+const LEGACY_STORAGE_KEY = 'thessa-lens-investigation-v3';
 
 function loadSavedState(): InvestigationState {
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const saved =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!saved) return createInitialState();
 
-    const parsed: unknown = JSON.parse(saved);
-    return isValidInvestigationState(parsed)
-      ? parsed
-      : createInitialState();
+    return hydrateInvestigationState(JSON.parse(saved));
   } catch {
     return createInitialState();
   }

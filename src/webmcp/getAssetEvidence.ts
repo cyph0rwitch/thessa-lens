@@ -1,16 +1,17 @@
 import Ajv2020 from 'ajv/dist/2020';
 import {
-  assets,
-  evidence,
-  evidenceConflicts,
   initialHypotheses,
-  snapshot,
+  syntheticDataset,
   unknowns,
   type AnalysisSnapshot,
+  type InvestigationDataset,
   type HypothesisRecord,
 } from '../data/synthetic';
 import type { WebMcpRegistration } from './listNetworkAssets';
-import { syntheticDataDisclosure } from './disclosure';
+import {
+  disclosureFor,
+  type InvestigationDataMode,
+} from './disclosure';
 
 interface GetAssetEvidenceInput {
   assetId: string;
@@ -21,7 +22,7 @@ export const getAssetEvidenceInputSchema = {
   properties: {
     assetId: {
       type: 'string',
-      pattern: '^asset-[0-9]{2}$',
+      pattern: '^asset-[A-Za-z0-9_-]+$',
       description: 'Stable asset identifier returned by list_network_assets.',
     },
   },
@@ -40,6 +41,8 @@ const initialAnalysis: AnalysisSnapshot = {
 export function getAssetEvidence(
   input: unknown,
   analysis: AnalysisSnapshot = initialAnalysis,
+  dataset: InvestigationDataset = syntheticDataset,
+  sourceMode: InvestigationDataMode = 'synthetic_demo',
 ) {
   const candidate =
     input && typeof input === 'object' && !Array.isArray(input)
@@ -52,13 +55,13 @@ export function getAssetEvidence(
   }
 
   const { assetId } = candidate as GetAssetEvidenceInput;
-  const asset = assets.find((item) => item.id === assetId);
+  const asset = dataset.assets.find((item) => item.id === assetId);
 
   if (!asset) {
     throw new Error(`Unknown assetId: ${assetId}`);
   }
 
-  const assetEvidence = evidence
+  const assetEvidence = dataset.evidence
     .filter((item) => item.assetId === assetId)
     .sort(
       (left, right) =>
@@ -71,7 +74,7 @@ export function getAssetEvidence(
   const assetUnknowns = analysis.unknowns.filter(
     (item) => item.assetId === assetId,
   );
-  const contradictions = evidenceConflicts.filter(
+  const contradictions = dataset.evidenceConflicts.filter(
     (item) => item.assetId === assetId,
   );
   const evidenceIds = new Set(assetEvidence.map((item) => item.id));
@@ -95,9 +98,9 @@ export function getAssetEvidence(
   }
 
   return {
-    disclosure: syntheticDataDisclosure,
-    snapshotId: snapshot.id,
-    snapshotCollectedAt: snapshot.collectedAt,
+    disclosure: disclosureFor(sourceMode),
+    snapshotId: dataset.snapshot.id,
+    snapshotCollectedAt: dataset.snapshot.collectedAt,
     asset: {
       id: asset.id,
       label: asset.label,
@@ -147,10 +150,16 @@ export function getAssetEvidence(
 
 interface ToolRegistrationOptions {
   getAnalysisState?: () => AnalysisSnapshot;
+  getWorkspaceState?: () => {
+    analysis: AnalysisSnapshot;
+    dataset: InvestigationDataset;
+    sourceMode: InvestigationDataMode;
+  };
 }
 
 export function registerGetAssetEvidenceTool({
   getAnalysisState = () => initialAnalysis,
+  getWorkspaceState,
 }: ToolRegistrationOptions): WebMcpRegistration {
   const registrations = new AbortController();
 
@@ -170,7 +179,13 @@ export function registerGetAssetEvidenceTool({
         },
         execute: async (input, context) => {
           context?.signal?.throwIfAborted();
-          return getAssetEvidence(input, getAnalysisState());
+          const workspace = getWorkspaceState?.();
+          return getAssetEvidence(
+            input,
+            workspace?.analysis ?? getAnalysisState(),
+            workspace?.dataset ?? syntheticDataset,
+            workspace?.sourceMode ?? 'synthetic_demo',
+          );
         },
       },
       { signal: registrations.signal },

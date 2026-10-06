@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { assets, evidence, snapshot } from './data/synthetic';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useInvestigation } from './state/investigation';
 import {
   investigationReducer,
   type InvestigationAction,
 } from './state/investigationModel';
 import { registerDraftInvestigationStepTool } from './webmcp/draftInvestigationStep';
-import { syntheticDataDisclosure } from './webmcp/disclosure';
+import { disclosureFor } from './webmcp/disclosure';
 import { registerGetAssetEvidenceTool } from './webmcp/getAssetEvidence';
 import { registerListNetworkAssetsTool } from './webmcp/listNetworkAssets';
 import { registerRecordHypothesisTool } from './webmcp/recordHypothesis';
+import { parseInvestigationImport } from './state/importInvestigation';
 
 type WebMcpStatus = 'checking' | 'ready' | 'unavailable' | 'error';
 
@@ -31,15 +31,49 @@ function formatTime(timestamp: string) {
 export default function App() {
   const { state, dispatch } = useInvestigation();
   const [webMcpStatus, setWebMcpStatus] = useState<WebMcpStatus>('checking');
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const { assets, evidence, snapshot } = state.dataset;
+  const disclosure = disclosureFor(state.sourceMode);
+
+  async function handleImportChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      const imported = parseInvestigationImport(await file.text());
+      const hasLocalChanges =
+        state.sourceMode === 'imported_local' ||
+        state.hypotheses.length > 0 ||
+        state.steps.length > 0 ||
+        state.activity.length > 1;
+      if (
+        hasLocalChanges &&
+        !window.confirm(
+          'Importing will replace the active investigation and its local analysis. Continue?',
+        )
+      ) {
+        return;
+      }
+      dispatch({ type: 'import_state', state: imported });
+      setImportError(null);
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : 'Import could not be loaded.',
+      );
+    }
+  }
 
   const selectedAsset =
     assets.find((asset) => asset.id === state.selectedAssetId) ?? assets[0];
 
   const selectedEvidence = useMemo(
     () => evidence.filter((item) => item.assetId === selectedAsset.id),
-    [selectedAsset.id],
+    [evidence, selectedAsset.id],
   );
 
   const selectedHypotheses = state.hypotheses.filter(
@@ -60,15 +94,23 @@ export default function App() {
       hypotheses: stateRef.current.hypotheses,
       unknowns: stateRef.current.unknowns,
     });
+    const getWorkspaceState = () => ({
+      analysis: getAnalysisState(),
+      dataset: stateRef.current.dataset,
+      sourceMode: stateRef.current.sourceMode,
+    });
     const registrations = [
       registerListNetworkAssetsTool({
         getAnalysisState,
+        getWorkspaceState,
       }),
       registerGetAssetEvidenceTool({
         getAnalysisState,
+        getWorkspaceState,
       }),
       registerRecordHypothesisTool({
         getAnalysisState,
+        getWorkspaceState,
         onRecorded: (mutation, summary) => {
           const action: InvestigationAction = {
             type: 'record_hypothesis',
@@ -83,6 +125,7 @@ export default function App() {
       }),
       registerDraftInvestigationStepTool({
         getSteps: () => stateRef.current.steps,
+        getWorkspaceState,
         onDrafted: (mutation, summary) => {
           const action: InvestigationAction = {
             type: 'draft_investigation_step',
@@ -139,6 +182,16 @@ export default function App() {
             <span aria-hidden="true" />
             {statusCopy[webMcpStatus]}
           </span>
+          <label className="import-button">
+            Import snapshot
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportChange}
+              aria-label="Import JSON snapshot"
+            />
+          </label>
           <button
             className="reset-button"
             type="button"
@@ -150,16 +203,32 @@ export default function App() {
       </header>
 
       <main id="workspace" className="workspace-shell">
-        <aside className="demo-disclosure" aria-label="Synthetic data disclosure">
-          <span aria-hidden="true">Demo</span>
+        <aside
+          className={`demo-disclosure demo-disclosure--${state.sourceMode}`}
+          aria-label="Data handling disclosure"
+        >
+          <span aria-hidden="true">
+            {state.sourceMode === 'synthetic_demo' ? 'Demo' : 'Local'}
+          </span>
           <p>
-            <strong>Synthetic data only.</strong>{' '}
-            {syntheticDataDisclosure.notice.replace(
-              'Synthetic demo data only. ',
+            <strong>
+              {state.sourceMode === 'synthetic_demo'
+                ? 'Synthetic data only.'
+                : 'Imported local data.'}
+            </strong>{' '}
+            {disclosure.notice.replace(
+              state.sourceMode === 'synthetic_demo'
+                ? 'Synthetic demo data only. '
+                : 'Imported local data. ',
               '',
             )}
           </p>
         </aside>
+        {importError ? (
+          <div className="import-error" role="alert">
+            <strong>Import not loaded.</strong> {importError}
+          </div>
+        ) : null}
 
         <section className="snapshot-bar" aria-labelledby="snapshot-title">
           <div>
@@ -181,7 +250,9 @@ export default function App() {
             </div>
             <div>
               <dt>Mode</dt>
-              <dd className="metric-mode">Read only</dd>
+              <dd className="metric-mode">
+                {state.sourceMode === 'synthetic_demo' ? 'Read only' : 'Local only'}
+              </dd>
             </div>
           </dl>
         </section>
