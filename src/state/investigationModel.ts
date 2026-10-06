@@ -1,5 +1,6 @@
 import {
   assets,
+  evidence,
   initialHypotheses,
   snapshot,
   unknowns as initialUnknowns,
@@ -7,6 +8,32 @@ import {
   type InvestigationStepRecord,
   type UnknownRecord,
 } from '../data/synthetic';
+
+const assetIds = new Set(assets.map((asset) => asset.id));
+const evidenceIds = new Set(evidence.map((item) => item.id));
+const evidenceAssetIds = new Map(
+  evidence.map((item) => [item.id, item.assetId]),
+);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function evidenceBelongsToAsset(values: unknown, assetId: string) {
+  return (
+    Array.isArray(values) &&
+    values.every(
+      (value) =>
+        typeof value === 'string' &&
+        evidenceIds.has(value) &&
+        evidenceAssetIds.get(value) === assetId,
+    )
+  );
+}
 
 export interface ActivityEntry {
   id: string;
@@ -23,6 +50,87 @@ export interface InvestigationState {
   unknowns: UnknownRecord[];
   steps: InvestigationStepRecord[];
   activity: ActivityEntry[];
+}
+
+/** Reject untrusted browser-persisted state before it reaches the reducer or tools. */
+export function isValidInvestigationState(
+  value: unknown,
+): value is InvestigationState {
+  if (!isRecord(value)) return false;
+  if (value.version !== 3 || typeof value.selectedAssetId !== 'string') {
+    return false;
+  }
+  if (!assetIds.has(value.selectedAssetId)) return false;
+  if (!Array.isArray(value.hypotheses) || !Array.isArray(value.unknowns)) {
+    return false;
+  }
+  if (!Array.isArray(value.steps) || !Array.isArray(value.activity)) {
+    return false;
+  }
+
+  const unknownIds = new Set<string>();
+  for (const item of value.unknowns) {
+    if (!isRecord(item)) return false;
+    if (
+      !isNonEmptyString(item.id) ||
+      unknownIds.has(item.id) ||
+      !assetIds.has(String(item.assetId)) ||
+      !isNonEmptyString(item.question) ||
+      !evidenceBelongsToAsset(item.relatedEvidenceIds, String(item.assetId)) ||
+      !['open', 'resolved'].includes(String(item.status)) ||
+      !isNonEmptyString(item.createdAt)
+    ) {
+      return false;
+    }
+    unknownIds.add(item.id);
+  }
+
+  for (const item of value.hypotheses) {
+    if (!isRecord(item)) return false;
+    if (
+      !isNonEmptyString(item.id) ||
+      !assetIds.has(String(item.assetId)) ||
+      !isNonEmptyString(item.statement) ||
+      !evidenceBelongsToAsset(item.evidenceIds, String(item.assetId)) ||
+      !['low', 'medium', 'high'].includes(String(item.confidence)) ||
+      !Array.isArray(item.unknownIds) ||
+      !item.unknownIds.every(
+        (id) => typeof id === 'string' && unknownIds.has(id),
+      ) ||
+      !['agent', 'human'].includes(String(item.createdBy)) ||
+      !isNonEmptyString(item.createdAt)
+    ) {
+      return false;
+    }
+  }
+
+  for (const item of value.steps) {
+    if (!isRecord(item)) return false;
+    if (
+      !isNonEmptyString(item.id) ||
+      !assetIds.has(String(item.assetId)) ||
+      !isNonEmptyString(item.objective) ||
+      !isNonEmptyString(item.method) ||
+      !isNonEmptyString(item.expectedEvidence) ||
+      item.safety !== 'read_only' ||
+      item.status !== 'draft' ||
+      item.createdBy !== 'agent' ||
+      !isNonEmptyString(item.createdAt)
+    ) {
+      return false;
+    }
+  }
+
+  return value.activity.every((item) => {
+    if (!isRecord(item)) return false;
+    return (
+      isNonEmptyString(item.id) &&
+      isNonEmptyString(item.occurredAt) &&
+      ['system', 'agent'].includes(String(item.actor)) &&
+      isNonEmptyString(item.summary) &&
+      (item.toolName === undefined || isNonEmptyString(item.toolName))
+    );
+  });
 }
 
 export type InvestigationAction =

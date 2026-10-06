@@ -7,10 +7,10 @@ import {
   type Dispatch,
   type ReactNode,
 } from 'react';
-import { assets } from '../data/synthetic';
 import {
   createInitialState,
   investigationReducer,
+  isValidInvestigationState,
   type InvestigationAction,
   type InvestigationState,
 } from './investigationModel';
@@ -22,23 +22,10 @@ function loadSavedState(): InvestigationState {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (!saved) return createInitialState();
 
-    const parsed = JSON.parse(saved) as Partial<InvestigationState>;
-    const selectedAssetExists = assets.some(
-      (asset) => asset.id === parsed.selectedAssetId,
-    );
-
-    if (
-      parsed.version !== 3 ||
-      !selectedAssetExists ||
-      !Array.isArray(parsed.hypotheses) ||
-      !Array.isArray(parsed.unknowns) ||
-      !Array.isArray(parsed.steps) ||
-      !Array.isArray(parsed.activity)
-    ) {
-      return createInitialState();
-    }
-
-    return parsed as InvestigationState;
+    const parsed: unknown = JSON.parse(saved);
+    return isValidInvestigationState(parsed)
+      ? parsed
+      : createInitialState();
   } catch {
     return createInitialState();
   }

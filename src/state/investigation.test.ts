@@ -2,9 +2,44 @@ import { describe, expect, it } from 'vitest';
 import {
   createInitialState,
   investigationReducer,
+  isValidInvestigationState,
 } from './investigationModel';
 
 describe('investigationReducer', () => {
+  it('rejects malformed persisted records and cross-record references', () => {
+    const initial = createInitialState();
+
+    expect(isValidInvestigationState(initial)).toBe(true);
+    expect(
+      isValidInvestigationState({
+        ...initial,
+        unknowns: [{ ...initial.unknowns[0], assetId: 'asset-01' }],
+      }),
+    ).toBe(false);
+    expect(
+      isValidInvestigationState({
+        ...initial,
+        activity: [{ ...initial.activity[0], summary: 42 }],
+      }),
+    ).toBe(false);
+    expect(
+      isValidInvestigationState({
+        ...initial,
+        steps: [{
+          id: 'step-01',
+          assetId: 'asset-07',
+          objective: 'Review',
+          method: 'Compare',
+          expectedEvidence: 'Match',
+          safety: 'active',
+          status: 'draft',
+          createdBy: 'agent',
+          createdAt: '2026-08-28T14:32:00Z',
+        }],
+      }),
+    ).toBe(false);
+  });
+
   it('resets to the deterministic focal asset', () => {
     const changed = investigationReducer(createInitialState(), {
       type: 'select_asset',
